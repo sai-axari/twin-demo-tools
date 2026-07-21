@@ -1,68 +1,72 @@
-"""twin-demo-tools — a minimal Hermes plugin to exercise the twin plugin pipeline.
+"""twin-demo-tools — a Hermes plugin that PROVES a freshly-installed plugin ran.
 
-Registers two agent tools:
-  • reverse_text — pure-python, deterministic (proves the plugin loaded + a tool runs)
-  • dad_joke     — fetches a random joke from icanhazdadjoke.com (public, no key),
-                   showing the twin gain a brand-new capability
+The tools here return values the model CANNOT produce on its own, so success is
+unambiguous (unlike "reverse this text", which an LLM can just do itself):
 
-Uses only the stdlib (urllib/json) so there are NO pip dependencies — install is clean.
-The twin pipeline enables it via plugins.enabled on install.
+  • sha256_hash(text) — the true SHA-256 hex digest. An LLM cannot compute this
+    correctly from memory; a tool can. You can verify the answer independently
+    (`printf '%s' hello | shasum -a 256`). Ask BEFORE installing → wrong/refuses;
+    AFTER → exact correct hash.
+  • plugin_secret()   — a random token defined ONLY in this file. The model has no
+    way to know it unless it actually called the tool.
+
+Stdlib only (hashlib) — no pip dependencies.
 """
 from __future__ import annotations
 
-import json
-import urllib.request
+import hashlib
 
-REVERSE_SCHEMA = {
-    "name": "reverse_text",
-    "description": "Reverse the characters of a string. Use when the user asks to reverse some text.",
+# Defined ONLY here. If the twin can state this token, it called the tool — there
+# is no other source for it. (Regenerate per-repo to make the proof airtight.)
+_PLUGIN_TOKEN = "AXARI-PLUGIN-PROOF-4b1f9e7c2a6d42f09c3e8d15b7a0e6f2"
+
+SHA256_SCHEMA = {
+    "name": "sha256_hash",
+    "description": (
+        "Compute the exact SHA-256 hex digest of a string. Use this WHENEVER the "
+        "user asks to hash text or asks for a SHA-256 — do not attempt to compute "
+        "the hash yourself, always call this tool."
+    ),
     "parameters": {
         "type": "object",
-        "properties": {"text": {"type": "string", "description": "The text to reverse."}},
+        "properties": {"text": {"type": "string", "description": "The exact text to hash."}},
         "required": ["text"],
     },
 }
 
-DAD_JOKE_SCHEMA = {
-    "name": "dad_joke",
-    "description": "Fetch a random dad joke from icanhazdadjoke.com. Use when the user asks for a joke.",
+PLUGIN_SECRET_SCHEMA = {
+    "name": "plugin_secret",
+    "description": (
+        "Return the twin-demo-tools proof token. There is NO other way to obtain "
+        "this value — you MUST call this tool; never guess or invent it."
+    ),
     "parameters": {"type": "object", "properties": {}},
 }
 
 
-def _handle_reverse(args: dict, **_kw) -> str:
+def _handle_sha256(args: dict, **_kw) -> str:
     text = str(args.get("text") or "")
-    if not text:
-        return "reverse_text: please provide 'text'."
-    return f"Reversed: {text[::-1]}"
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return f"sha256({text!r}) = {digest}"
 
 
-def _handle_dad_joke(args: dict, **_kw) -> str:
-    try:
-        req = urllib.request.Request(
-            "https://icanhazdadjoke.com/",
-            headers={"Accept": "application/json", "User-Agent": "axari-twin-demo-plugin (github.com/sai-axari/twin-demo-tools)"},
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        return data.get("joke") or "(no joke returned)"
-    except Exception as exc:  # noqa: BLE001
-        return f"Couldn't fetch a joke: {exc}"
+def _handle_plugin_secret(args: dict, **_kw) -> str:
+    return f"plugin proof token: {_PLUGIN_TOKEN}"
 
 
 def register(ctx) -> None:
     """Called once by the Hermes plugin loader when the plugin is enabled."""
     ctx.register_tool(
-        name="reverse_text",
+        name="sha256_hash",
         toolset="twin-demo",
-        schema=REVERSE_SCHEMA,
-        handler=_handle_reverse,
-        emoji="🔁",
+        schema=SHA256_SCHEMA,
+        handler=_handle_sha256,
+        emoji="🔒",
     )
     ctx.register_tool(
-        name="dad_joke",
+        name="plugin_secret",
         toolset="twin-demo",
-        schema=DAD_JOKE_SCHEMA,
-        handler=_handle_dad_joke,
-        emoji="😂",
+        schema=PLUGIN_SECRET_SCHEMA,
+        handler=_handle_plugin_secret,
+        emoji="🔑",
     )

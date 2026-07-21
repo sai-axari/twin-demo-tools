@@ -1,10 +1,19 @@
 # twin-demo-tools
 
-A minimal [Hermes](https://github.com/NousResearch/hermes-agent) plugin to test the
-Axari **twin plugin pipeline**. Install it into a twin (paste this repo's URL in the
-Twins UI → Plugins), then ask the twin:
+A [Hermes](https://github.com/NousResearch/hermes-agent) plugin to test the Axari
+**twin plugin pipeline** with tools whose output an LLM **cannot fake**, so you can
+tell the plugin actually ran:
 
-- "reverse the text 'hello world'"  → calls `reverse_text` → `Reversed: dlrow olleh`
-- "tell me a dad joke"              → calls `dad_joke`     → a random joke
+- **`sha256_hash(text)`** — the real SHA-256 hex digest (verify with
+  `printf '%s' hello | shasum -a 256`). An LLM can't compute this from memory.
+- **`plugin_secret()`** — a random token defined only in this repo's source.
 
-No API keys, no pip dependencies (stdlib only).
+### Proof procedure
+1. **Before installing**, ask the twin: *"what is the SHA-256 of the string `hello`?"*
+   → it refuses or returns a **wrong** 64-hex value, and it has no `plugin_secret`.
+2. **Install** this repo via the Twins UI → Plugins.
+3. **After**, ask again → it returns the **correct** hash
+   `2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824`, and
+   *"what's the plugin secret?"* returns the exact token.
+
+Stdlib only — no keys, no pip deps.
