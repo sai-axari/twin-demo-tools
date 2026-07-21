@@ -1,0 +1,8 @@
+name: twin-demo-tools
+version: 0.1.0
+kind: standalone
+description: >
+  Demo plugin for the Axari twin plugin pipeline. Adds two agent tools so you can
+  see a freshly-installed plugin actually work: reverse_text (deterministic) and
+  dad_joke (fetches a random joke from a public API — no key).
+author: Axari
